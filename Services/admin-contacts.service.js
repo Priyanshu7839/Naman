@@ -73,3 +73,14 @@ export async function saveContacts(inputContacts) {
   );
   return rows;
 }
+
+export async function updateContact(id, input) {
+  const contact = normalizeContact(input);
+  const { rows } = await pool.query(
+    `UPDATE users SET name = $2, phone = $3
+      WHERE id = $1
+      RETURNING id, name, phone, active`,
+    [id, contact.name, contact.phone]
+  );
+  return rows[0] ?? null;
+}

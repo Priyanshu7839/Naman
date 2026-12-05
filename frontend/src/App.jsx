@@ -32,6 +32,7 @@ import {
 } from "./data";
 import {
   addAdminContact,
+  updateAdminContact,
   getAdminContacts,
   getAdminTickets,
   updateAdminTicketStatus,
@@ -765,15 +766,16 @@ export default function App() {
     }
   }
   async function saveContact(values) {
+    const editingContact = modal?.type === "edit-contact" ? modal.contact : null;
     setContactSaving(true);
     setContactSaveError("");
     try {
-      await addAdminContact({ name: values.name.trim(), phone: values.phone.trim() });
-      setContactsSearch("");
-      setContactsPage(1);
+      const payload = { name: values.name.trim(), phone: values.phone.trim() };
+      if (editingContact) await updateAdminContact(editingContact.id, payload);
+      else await addAdminContact(payload);
       setContactsReload((value) => value + 1);
       setModal(null);
-      say(`${values.name.trim()} added to the WhatsApp allowlist`);
+      say(editingContact ? `${payload.name} contact updated` : `${payload.name} added to the WhatsApp allowlist`);
     } catch (err) {
       setContactSaveError(err.message);
     } finally {
@@ -839,13 +841,15 @@ export default function App() {
         contactsTotal,
         "Can receive bot replies",
         UsersRound,
+        "Contacts",
       ],
-      ["Services", serviceRows.length, "Editable question trees", Layers3],
+      ["Services", serviceRows.length, "Editable question trees", Layers3, "Services"],
       [
         "Tickets",
         ticketsTotal,
         "From WhatsApp queries",
         Inbox,
+        "Requests",
       ],
       ["Routing desks", data.categories.length, "Request categories", Layers3],
     ];
@@ -917,18 +921,23 @@ export default function App() {
           </div>
         </section>
         <div className="stats">
-          {stats.map(([label, value, detail, Icon]) => (
-            <div className="stat" key={label}>
+          {stats.map(([label, value, detail, Icon, destination]) => {
+            const contents = <>
               <div className="stat-top">
                 <span>{label}</span>
-                <span className="stat-icon">
-                  <Icon />
-                </span>
+                <span className="stat-icon"><Icon /></span>
               </div>
               <strong>{value}</strong>
               <small>{detail}</small>
-            </div>
-          ))}
+            </>;
+            return destination ? (
+              <button type="button" className="stat stat-link" key={label} onClick={() => navigate(destination)}>
+                {contents}
+              </button>
+            ) : (
+              <div className="stat" key={label}>{contents}</div>
+            );
+          })}
         </div>
         <div className="two-col">
           <Card
@@ -1034,8 +1043,19 @@ export default function App() {
             <SkeletonRows columns={3} rows={6} />
           ) : contactRows.length ? (
             <Table
-              headers={["Name", "Phone number", "WhatsApp access"]}
-              rows={contactRows.map((c) => [c.name, c.phone, c.active ? "Allowed" : "Inactive"])}
+              headers={["Name", "Phone number", "WhatsApp access", ""]}
+              rows={contactRows.map((c) => [
+                c.name,
+                c.phone,
+                c.active ? "Allowed" : "Inactive",
+                <button
+                  type="button"
+                  className="contact-edit-action"
+                  aria-label={`Edit ${c.name} contact`}
+                  title={`Edit ${c.name}`}
+                  onClick={() => { setContactSaveError(""); setModal({ type: "edit-contact", contact: c }); }}
+                ><Pencil size={15} /></button>,
+              ])}
             />
           ) : (
             <Empty
@@ -1742,11 +1762,12 @@ export default function App() {
       setImportError("");
       setContactSaveError("");
     };
-    if (modal.type === "add-contact")
+    if (modal.type === "add-contact" || modal.type === "edit-contact") {
+      const editing = modal.type === "edit-contact";
       return (
         <Modal
-          title="Add a number"
-          subtitle="This number will be added to the WhatsApp bot allowlist."
+          title={editing ? "Edit contact" : "Add a number"}
+          subtitle={editing ? "Update this contact’s name or phone number." : "This number will be added to the WhatsApp bot allowlist."}
           onClose={close}
         >
           <form
@@ -1757,21 +1778,22 @@ export default function App() {
             }}
           >
             <Field label="Name">
-              <input name="name" type="text" maxLength={200} autoComplete="name" required />
+              <input name="name" type="text" maxLength={200} autoComplete="name" defaultValue={modal.contact?.name || ""} required />
             </Field>
             <Field label="Phone number" hint="Include the country code, for example 919876543210.">
-              <input name="phone" type="tel" autoComplete="tel" placeholder="919876543210" required />
+              <input name="phone" type="tel" autoComplete="tel" placeholder="919876543210" defaultValue={modal.contact?.phone || ""} required />
             </Field>
             {contactSaveError && <div className="notice text-[#9c4d37] field wide" role="alert">{contactSaveError}</div>}
             <div className="actions field wide">
               <Btn type="button" onClick={close}>Cancel</Btn>
               <Btn variant="primary" type="submit" disabled={contactSaving}>
-                {contactSaving ? "Saving…" : "Save number"}
+                {contactSaving ? "Saving…" : editing ? "Save changes" : "Save number"}
               </Btn>
             </div>
           </form>
         </Modal>
       );
+    }
     if (modal.type === "import")
       return (
         <Modal

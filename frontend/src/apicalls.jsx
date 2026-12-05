@@ -53,6 +53,13 @@ export function addAdminContact({ name, phone }) {
   });
 }
 
+export function updateAdminContact(id, { name, phone }) {
+  return request(`/contacts/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify({ name, phone }),
+  });
+}
+
 export function importAdminContacts(contacts) {
   return request('/contacts/import', {
     method: 'POST',

@@ -1,4 +1,4 @@
-import { listContacts, normalizeContact, saveContacts } from '../Services/admin-contacts.service.js';
+import { listContacts, normalizeContact, saveContacts, updateContact } from '../Services/admin-contacts.service.js';
 
 export async function getContacts(req, res) {
   const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 100) : '';
@@ -27,6 +27,28 @@ export async function addContact(req, res) {
   } catch (err) {
     console.error('admin contact save failed', err.message);
     return res.status(500).json({ error: 'Unable to save this contact.' });
+  }
+}
+
+export async function editContact(req, res) {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) {
+    return res.status(400).json({ error: 'Contact ID is invalid.' });
+  }
+  let contact;
+  try {
+    contact = normalizeContact(req.body);
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+  try {
+    const saved = await updateContact(id, contact);
+    if (!saved) return res.status(404).json({ error: 'Contact not found.' });
+    return res.json({ contact: saved });
+  } catch (err) {
+    if (err.code === '23505') return res.status(409).json({ error: 'That phone number is already in the allowlist.' });
+    console.error('admin contact update failed', err.message);
+    return res.status(500).json({ error: 'Unable to update this contact.' });
   }
 }
 

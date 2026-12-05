@@ -50,6 +50,7 @@ All frontend HTTP calls are centralized in `src/apicalls.jsx`:
 - `POST /api/admin/auth/logout`
 - `GET /api/admin/contacts`
 - `POST /api/admin/contacts`
+- `PUT /api/admin/contacts/:id`
 - `POST /api/admin/contacts/import`
 - `GET /api/admin/services`
 - `POST /api/admin/services`
