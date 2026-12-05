@@ -1,4 +1,5 @@
-import 'dotenv/config';                       // must be the first import
+import 'dotenv/config';                  
+import './worker.js';
 import express from 'express';
 import webhookRoutes from './Routes/webhook.routes.js';
 import adminAuthRoutes from './Routes/admin-auth.routes.js';
