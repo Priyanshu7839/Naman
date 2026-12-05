@@ -33,7 +33,7 @@ Create a Render **Web Service** from this repository with the repository root as
 - `NODE_ENV`: `production`
 - Meta webhook values: `VERIFY_TOKEN`, `APP_SECRET`, `WA_TOKEN`, and `PHONE_NUMBER_ID`
 
-Apply the project `schema.sql` to the hosted PostgreSQL database and create the first admin account with `npm run admin:create` from the Render Shell after the database is ready. If WhatsApp webhook jobs are enabled, create a separate Render Background Worker using `npm run worker` and the same database/Redis environment variables.
+Apply the project `schema.sql` to the hosted PostgreSQL database and create the first admin account with `npm run admin:create` from the Render Shell after the database is ready. The Web Service's `npm start` runs both the HTTP API and the BullMQ consumer (the worker) in the same process, so this setup does not need a separate Render Background Worker. Set the same Upstash `REDIS_URL` and database/WhatsApp environment variables on the Web Service. Do not also run `npm run worker` as a second service with this setup.
 
 ### Hostinger frontend
 
