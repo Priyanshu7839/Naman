@@ -45,16 +45,37 @@ export async function listTickets({ page, pageSize, search, status }) {
 }
 
 export async function updateTicketStatus(id, status) {
-  const { rows } = await pool.query(
-    `UPDATE tickets
-        SET status = $2, updated_at = now()
-      WHERE id = $1
-      RETURNING id, 'TKT-' || lpad(id::text, 6, '0') AS ticket_no,
-                user_id, phone, category_id, category, query_text,
-                status, created_at, updated_at`,
-    [id, status]
-  );
-  if (!rows[0]) return null;
-  const { rows: users } = await pool.query('SELECT name FROM users WHERE id = $1', [rows[0].user_id]);
-  return { ...rows[0], name: users[0]?.name ?? null };
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: current } = await client.query(
+      `SELECT t.*, 'TKT-' || lpad(t.id::text, 6, '0') AS ticket_no, u.name
+         FROM tickets t JOIN users u ON u.id = t.user_id
+        WHERE t.id = $1 FOR UPDATE OF t`,
+      [id]
+    );
+    if (!current[0]) {
+      await client.query('COMMIT');
+      return null;
+    }
+    const changed = current[0].status !== status;
+    let ticket = current[0];
+    if (changed) {
+      const { rows } = await client.query(
+        `UPDATE tickets SET status = $2, updated_at = now() WHERE id = $1
+         RETURNING id, 'TKT-' || lpad(id::text, 6, '0') AS ticket_no,
+                   user_id, phone, category_id, category, query_text,
+                   status, created_at, updated_at`,
+        [id, status]
+      );
+      ticket = { ...rows[0], name: current[0].name };
+    }
+    await client.query('COMMIT');
+    return { ticket, changed };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
 }

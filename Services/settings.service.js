@@ -21,6 +21,9 @@ const DEFAULTS = {
   ask_query_prompt: 'Sorry for the inconvenience caused.\nPlease type your query regarding {topic} so we can assist you.',
   cancel_label: 'Cancel',
   ticket_confirmation: 'Your message has been escalated.\nTicket number: {ticket}\nCategory: {topic}\nOur team will get back to you.',
+  ticket_status_open_message: 'Your ticket {ticket} is now open. Category: {category}.',
+  ticket_status_in_progress_message: 'Your ticket {ticket} has been in progress. Category: {category}.',
+  ticket_status_resolved_message: 'Your ticket {ticket} has been resolved. Category: {category}.',
   text_only_message: 'Please type your query as a text message.',
   too_long_message: 'Your message is too long. Please shorten it and send again.',
 };

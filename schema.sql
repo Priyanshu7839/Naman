@@ -114,6 +114,9 @@ INSERT INTO bot_settings (key, value) VALUES
   ('ask_query_prompt',    'Please type your query regarding {topic}.'),
   ('cancel_label',        'Cancel'),           -- max 20 chars
   ('ticket_confirmation', E'Your message has been escalated.\nTicket number: {ticket}\nCategory: {topic}\nOur team will get back to you.'),
+  ('ticket_status_open_message', 'Your ticket {ticket} is now open. Category: {category}.'),
+  ('ticket_status_in_progress_message', 'Your ticket {ticket} has been in progress. Category: {category}.'),
+  ('ticket_status_resolved_message', 'Your ticket {ticket} has been resolved. Category: {category}.'),
   ('submit_label',        'Submit a Request'),  -- max 20 chars (3rd button on the first message)
   ('other_category',      'Other'),             -- category saved for Submit a Request tickets
   ('submit_prompt',       'Please write down your query.'),

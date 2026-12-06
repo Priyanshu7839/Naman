@@ -13,7 +13,12 @@ async function request(path, options = {}) {
 
   if (response.status === 204) return null;
   const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(result.error || 'Request failed.');
+  if (!response.ok) {
+    if (response.status === 401 && !['/auth/login', '/auth/me', '/auth/logout'].includes(path)) {
+      globalThis.dispatchEvent(new CustomEvent('admin-session-expired'));
+    }
+    throw Object.assign(new Error(result.error || 'Request failed.'), { status: response.status });
+  }
   return result;
 }
 

@@ -1,4 +1,6 @@
 import { listTickets, updateTicketStatus } from '../Services/ticket.service.js';
+import { enqueueTicketStatusNotice } from '../queue.js';
+import { fill, getSettings } from '../Services/settings.service.js';
 
 const ALLOWED_STATUSES = new Set(['open', 'in_progress', 'resolved']);
 
@@ -28,9 +30,30 @@ export async function changeTicketStatus(req, res) {
     return res.status(400).json({ error: 'Status must be open, in_progress, or resolved.' });
   }
   try {
-    const ticket = await updateTicketStatus(id, status);
-    if (!ticket) return res.status(404).json({ error: 'Ticket not found.' });
-    return res.json({ ticket });
+    const result = await updateTicketStatus(id, status);
+    if (!result) return res.status(404).json({ error: 'Ticket not found.' });
+    let notificationQueued = false;
+    if (result.changed) {
+      try {
+        const settings = await getSettings();
+        const message = settings[`ticket_status_${status}_message`];
+        await enqueueTicketStatusNotice({
+          ticketId: result.ticket.id,
+          status,
+          phone: result.ticket.phone,
+          message: fill(message, {
+            ticket: result.ticket.ticket_no,
+            category: result.ticket.category || 'Other',
+            name: result.ticket.name,
+            status: status.replace('_', ' '),
+          }),
+        });
+        notificationQueued = true;
+      } catch (err) {
+        console.error('ticket status notification enqueue failed', err.message);
+      }
+    }
+    return res.json({ ticket: result.ticket, changed: result.changed, notificationQueued });
   } catch (err) {
     console.error('admin ticket update failed', err.message);
     return res.status(500).json({ error: 'Unable to update this ticket.' });

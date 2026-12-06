@@ -247,11 +247,12 @@ function Modal({ title, subtitle, onClose, children }) {
   );
 }
 const fd = (e) => Object.fromEntries(new FormData(e.currentTarget));
-function Login({ onLogin }) {
+function Login({ onLogin, notice }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   return (
     <div className="login">
+      {notice && <div id="toast" className="show" role="status">{notice}</div>}
       <section className="login-left">
         <Brand />
         <form
@@ -476,6 +477,7 @@ export default function App() {
   const [data, setData] = useState(initialData),
     [user, setUser] = useState(null),
     [authChecking, setAuthChecking] = useState(true),
+    [sessionNotice, setSessionNotice] = useState(""),
     [contactRows, setContactRows] = useState([]),
     [contactsLoading, setContactsLoading] = useState(false),
     [contactsError, setContactsError] = useState(""),
@@ -500,6 +502,8 @@ export default function App() {
     [ticketsPages, setTicketsPages] = useState(1),
     [ticketsTotal, setTicketsTotal] = useState(0),
     [ticketsReload, setTicketsReload] = useState(0),
+    [ticketSaving, setTicketSaving] = useState(false),
+    [ticketSaveError, setTicketSaveError] = useState(""),
     [settingsRows, setSettingsRows] = useState([]),
     [settingsLoading, setSettingsLoading] = useState(false),
     [settingsSaving, setSettingsSaving] = useState(false),
@@ -531,10 +535,25 @@ export default function App() {
     sessionStorage.removeItem("fielddesk-user");
   }, []);
   useEffect(() => {
+    const expireSession = () => {
+      setUser(null);
+      setModal(null);
+      setSessionNotice("Your sign-in session is missing or has expired. Please sign in again.");
+    };
+    globalThis.addEventListener("admin-session-expired", expireSession);
+    return () => globalThis.removeEventListener("admin-session-expired", expireSession);
+  }, []);
+  useEffect(() => {
     let mounted = true;
     getCurrentAdmin()
       .then(({ admin }) => { if (mounted) setUser(admin); })
-      .catch(() => { if (mounted) setUser(null); })
+      .catch((err) => {
+        if (!mounted) return;
+        setUser(null);
+        setSessionNotice(err.status === 401
+          ? "Your sign-in session is missing or has expired. Please sign in again."
+          : "We could not verify your sign-in. Please sign in again.");
+      })
       .finally(() => { if (mounted) setAuthChecking(false); });
     return () => { mounted = false; };
   }, []);
@@ -629,6 +648,7 @@ export default function App() {
   async function signIn(email, password) {
     const { admin } = await loginAdmin(email, password);
     setUser(admin);
+    setSessionNotice("");
   }
   async function signOut() {
     try { await logoutAdmin(); } catch { /* Clear local UI even if the session expired. */ }
@@ -1682,7 +1702,7 @@ export default function App() {
               <span title={r.query_text}>{r.query_text?.length > 70 ? `${r.query_text.slice(0, 70)}…` : r.query_text}</span>,
               <Badge tone={r.status === "open" ? "amber" : r.status === "resolved" ? "gray" : ""}>{ticketStatus(r.status)}</Badge>,
               new Date(r.created_at).toLocaleString(), new Date(r.updated_at).toLocaleString(),
-              <button className="textlink" onClick={() => setModal({ type: "ticket-detail", id: r.id })}>Open</button>,
+              <button className="textlink" onClick={() => { setTicketSaveError(""); setModal({ type: "ticket-detail", id: r.id }); }}>Open</button>,
             ])} />
             {ticketRows.length === 0 && <Empty icon={Inbox} title="No tickets found">Try changing the search or status filter.</Empty>}
           </>}
@@ -1925,9 +1945,14 @@ export default function App() {
       const ticket = ticketRows.find((item) => item.id === Number(modal.id));
       return <Modal title={ticket?.ticket_no || "Ticket"} subtitle={`${ticket?.category || "Other"} · ${ticket?.created_at ? new Date(ticket.created_at).toLocaleString() : ""}`} onClose={close}>
         <div className="stack my-5"><div className="step"><b>Member</b><span className="ml-auto text-xs">{ticket?.name || "—"} · {ticket?.phone}</span></div><div className="step"><b>Query</b><span className="ml-auto text-xs">{ticket?.query_text}</span></div></div>
-        <form onSubmit={async (e) => { e.preventDefault(); try { await updateAdminTicketStatus(ticket.id, new FormData(e.currentTarget).get("status")); setTicketsReload((n) => n + 1); close(); say("Ticket status updated"); } catch (err) { setTicketsError(err.message); } }}>
-          <Field label="Update status"><select name="status" defaultValue={ticket?.status}><option value="open">Open</option><option value="in_progress">In progress</option><option value="resolved">Resolved</option></select></Field>
-          <div className="actions"><Btn type="button" onClick={close}>Close</Btn><Btn variant="primary">Save status</Btn></div>
+        <form onSubmit={async (e) => { e.preventDefault(); setTicketSaving(true); setTicketSaveError(""); try {
+          const result = await updateAdminTicketStatus(ticket.id, new FormData(e.currentTarget).get("status"));
+          setTicketsReload((n) => n + 1); close();
+          say(result.changed ? (result.notificationQueued ? "Ticket status updated; WhatsApp message queued" : "Ticket status updated; WhatsApp message could not be queued") : "Ticket status unchanged");
+        } catch (err) { setTicketSaveError(err.message); } finally { setTicketSaving(false); } }}>
+          <Field label="Update status"><select name="status" defaultValue={ticket?.status} disabled={ticketSaving}><option value="open">Open</option><option value="in_progress">In progress</option><option value="resolved">Resolved</option></select></Field>
+          {ticketSaveError && <div className="notice text-[#9c4d37]" role="alert">{ticketSaveError}</div>}
+          <div className="actions"><Btn type="button" onClick={close} disabled={ticketSaving}>Close</Btn><Btn variant="primary" disabled={ticketSaving}>{ticketSaving ? "Saving…" : "Save status"}</Btn></div>
         </form>
       </Modal>;
     }
@@ -2053,7 +2078,7 @@ export default function App() {
       );
   }
   if (authChecking) return <div className="auth-loading" role="status">Checking your admin session…</div>;
-  if (!user) return <Login onLogin={signIn} />;
+  if (!user) return <Login onLogin={signIn} notice={sessionNotice} />;
   return (
     <div className="shell">
       <aside className="sidebar">
