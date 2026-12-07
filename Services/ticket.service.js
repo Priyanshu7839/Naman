@@ -16,7 +16,8 @@ export async function listTickets({ page, pageSize, search, status }) {
   const query = search.trim();
   const pattern = `%${query}%`;
   const countResult = await pool.query(
-    `SELECT count(*)::int AS total
+    `SELECT count(*)::int AS total,
+            (SELECT count(*)::int FROM tickets WHERE status = 'open') AS open_count
        FROM tickets t
        JOIN users u ON u.id = t.user_id
       WHERE ($1 = '' OR u.name ILIKE $2 OR t.phone LIKE $2 OR t.category ILIKE $2
@@ -41,7 +42,7 @@ export async function listTickets({ page, pageSize, search, status }) {
       LIMIT $4 OFFSET $5`,
     [query, pattern, status, pageSize, offset]
   );
-  return { tickets: rows, total, page: actualPage, pageSize, pages };
+  return { tickets: rows, total, openCount: countResult.rows[0].open_count, page: actualPage, pageSize, pages };
 }
 
 export async function updateTicketStatus(id, status) {
@@ -49,7 +50,7 @@ export async function updateTicketStatus(id, status) {
   try {
     await client.query('BEGIN');
     const { rows: current } = await client.query(
-      `SELECT t.*, 'TKT-' || lpad(t.id::text, 6, '0') AS ticket_no, u.name
+      `SELECT t.*, 'TKT-' || lpad(t.id::text, 6, '0') AS ticket_no, u.name, u.language
          FROM tickets t JOIN users u ON u.id = t.user_id
         WHERE t.id = $1 FOR UPDATE OF t`,
       [id]

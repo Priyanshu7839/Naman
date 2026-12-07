@@ -47,15 +47,21 @@ export function normalizeService(input) {
     return {
       id,
       title: childTitle,
+      title_hi: optionalText(child.title_hi, 'Hindi sub question', 24),
       description: optionalText(child.description, 'Sub question description', 72),
+      description_hi: optionalText(child.description_hi, 'Hindi sub question description', 72),
       prompt: optionalText(child.prompt, 'Sub question prompt', 1024),
+      prompt_hi: optionalText(child.prompt_hi, 'Hindi sub question prompt', 1024),
     };
   });
 
   return {
     title,
+    title_hi: optionalText(input?.title_hi, 'Hindi service name', 24),
     description: optionalText(input?.description, 'Description', 72),
+    description_hi: optionalText(input?.description_hi, 'Hindi description', 72),
     prompt: optionalText(input?.prompt, 'Prompt', 1024),
+    prompt_hi: optionalText(input?.prompt_hi, 'Hindi prompt', 1024),
     position: integer(input?.position, 'Position', 0, 0, 32767),
     min_role: integer(input?.min_role, 'Minimum role', 1, 1, 32767),
     status,
@@ -65,11 +71,12 @@ export function normalizeService(input) {
 
 async function readService(client, id) {
   const { rows } = await client.query(
-    `SELECT root.id, root.parent_id, root.title, root.description, root.answer,
-            root.prompt, root.position, root.min_role, root.status,
+    `SELECT root.id, root.parent_id, root.title, root.title_hi, root.description, root.description_hi, root.answer,
+            root.prompt, root.prompt_hi, root.position, root.min_role, root.status,
             child.id AS child_id, child.parent_id AS child_parent_id,
-            child.title AS child_title, child.description AS child_description,
-            child.answer AS child_answer, child.prompt AS child_prompt,
+            child.title AS child_title, child.title_hi AS child_title_hi,
+            child.description AS child_description, child.description_hi AS child_description_hi,
+            child.answer AS child_answer, child.prompt AS child_prompt, child.prompt_hi AS child_prompt_hi,
             child.position AS child_position, child.min_role AS child_min_role,
             child.status AS child_status
        FROM qa_node root
@@ -83,9 +90,12 @@ async function readService(client, id) {
     id: rows[0].id,
     parent_id: null,
     title: rows[0].title,
+    title_hi: rows[0].title_hi,
     description: rows[0].description,
+    description_hi: rows[0].description_hi,
     answer: rows[0].answer,
     prompt: rows[0].prompt,
+    prompt_hi: rows[0].prompt_hi,
     position: rows[0].position,
     min_role: rows[0].min_role,
     status: rows[0].status,
@@ -97,9 +107,12 @@ async function readService(client, id) {
         id: row.child_id,
         parent_id: row.child_parent_id,
         title: row.child_title,
+        title_hi: row.child_title_hi,
         description: row.child_description,
+        description_hi: row.child_description_hi,
         answer: row.child_answer,
         prompt: row.child_prompt,
+        prompt_hi: row.child_prompt_hi,
         position: row.child_position,
         min_role: row.child_min_role,
         status: row.child_status,
@@ -116,7 +129,7 @@ export async function getServices({ page = 1, pageSize = 12, search = '' } = {})
   const count = await pool.query(
     `SELECT count(DISTINCT root.id)::int AS total FROM qa_node root
       LEFT JOIN qa_node child ON child.parent_id = root.id
-     WHERE root.parent_id IS NULL AND ($1 = '' OR root.title ILIKE $2 OR root.description ILIKE $2 OR root.prompt ILIKE $2 OR child.title ILIKE $2)`,
+      WHERE root.parent_id IS NULL AND ($1 = '' OR root.title ILIKE $2 OR root.title_hi ILIKE $2 OR root.description ILIKE $2 OR root.description_hi ILIKE $2 OR root.prompt ILIKE $2 OR root.prompt_hi ILIKE $2 OR child.title ILIKE $2 OR child.title_hi ILIKE $2)`,
     [query, pattern]
   );
   const total = count.rows[0].total;
@@ -127,16 +140,17 @@ export async function getServices({ page = 1, pageSize = 12, search = '' } = {})
        SELECT root.id FROM qa_node root
        LEFT JOIN qa_node child ON child.parent_id = root.id
        WHERE root.parent_id IS NULL
-         AND ($1 = '' OR root.title ILIKE $2 OR root.description ILIKE $2 OR root.prompt ILIKE $2 OR child.title ILIKE $2)
+         AND ($1 = '' OR root.title ILIKE $2 OR root.title_hi ILIKE $2 OR root.description ILIKE $2 OR root.description_hi ILIKE $2 OR root.prompt ILIKE $2 OR root.prompt_hi ILIKE $2 OR child.title ILIKE $2 OR child.title_hi ILIKE $2)
        GROUP BY root.id, root.position
        ORDER BY root.position, root.id
        LIMIT $3 OFFSET $4
      )
-     SELECT root.id, root.parent_id, root.title, root.description, root.answer,
-            root.prompt, root.position, root.min_role, root.status,
+     SELECT root.id, root.parent_id, root.title, root.title_hi, root.description, root.description_hi, root.answer,
+            root.prompt, root.prompt_hi, root.position, root.min_role, root.status,
             child.id AS child_id, child.parent_id AS child_parent_id,
-            child.title AS child_title, child.description AS child_description,
-            child.answer AS child_answer, child.prompt AS child_prompt,
+            child.title AS child_title, child.title_hi AS child_title_hi,
+            child.description AS child_description, child.description_hi AS child_description_hi,
+            child.answer AS child_answer, child.prompt AS child_prompt, child.prompt_hi AS child_prompt_hi,
             child.position AS child_position, child.min_role AS child_min_role,
             child.status AS child_status
        FROM page_roots page
@@ -153,9 +167,12 @@ export async function getServices({ page = 1, pageSize = 12, search = '' } = {})
         id: row.id,
         parent_id: null,
         title: row.title,
+        title_hi: row.title_hi,
         description: row.description,
+        description_hi: row.description_hi,
         answer: row.answer,
         prompt: row.prompt,
+        prompt_hi: row.prompt_hi,
         position: row.position,
         min_role: row.min_role,
         status: row.status,
@@ -168,9 +185,12 @@ export async function getServices({ page = 1, pageSize = 12, search = '' } = {})
         id: row.child_id,
         parent_id: row.child_parent_id,
         title: row.child_title,
+        title_hi: row.child_title_hi,
         description: row.child_description,
+        description_hi: row.child_description_hi,
         answer: row.child_answer,
         prompt: row.child_prompt,
+        prompt_hi: row.child_prompt_hi,
         position: row.child_position,
         min_role: row.child_min_role,
         status: row.child_status,
@@ -188,17 +208,17 @@ export async function createService(input) {
   try {
     await client.query('BEGIN');
     const { rows } = await client.query(
-      `INSERT INTO qa_node (parent_id, title, description, answer, prompt, position, min_role, status)
-       VALUES (NULL, $1, $2, NULL, $3, $4, $5, $6)
+      `INSERT INTO qa_node (parent_id, title, title_hi, description, description_hi, answer, prompt, prompt_hi, position, min_role, status)
+       VALUES (NULL, $1, $2, $3, $4, NULL, $5, $6, $7, $8, $9)
        RETURNING id`,
-      [service.title, service.description, service.prompt, service.position, service.min_role, service.status]
+      [service.title, service.title_hi, service.description, service.description_hi, service.prompt, service.prompt_hi, service.position, service.min_role, service.status]
     );
     const id = rows[0].id;
     for (const [index, child] of service.children.entries()) {
       await client.query(
-        `INSERT INTO qa_node (parent_id, title, description, answer, prompt, position, min_role, status)
-         VALUES ($1, $2, $3, NULL, $4, $5, $6, $7)`,
-        [id, child.title, child.description, child.prompt, index + 1, service.min_role, service.status]
+        `INSERT INTO qa_node (parent_id, title, title_hi, description, description_hi, answer, prompt, prompt_hi, position, min_role, status)
+         VALUES ($1, $2, $3, $4, $5, NULL, $6, $7, $8, $9, $10)`,
+        [id, child.title, child.title_hi, child.description, child.description_hi, child.prompt, child.prompt_hi, index + 1, service.min_role, service.status]
       );
     }
     const saved = await readService(client, id);
@@ -228,10 +248,10 @@ export async function updateService(id, input) {
 
     await client.query(
       `UPDATE qa_node
-          SET title = $2, description = $3, answer = NULL, prompt = $4,
-              position = $5, min_role = $6, status = $7
+          SET title = $2, title_hi = $3, description = $4, description_hi = $5, answer = NULL, prompt = $6, prompt_hi = $7,
+              position = $8, min_role = $9, status = $10
         WHERE id = $1`,
-      [id, service.title, service.description, service.prompt, service.position, service.min_role, service.status]
+      [id, service.title, service.title_hi, service.description, service.description_hi, service.prompt, service.prompt_hi, service.position, service.min_role, service.status]
     );
 
     const { rows: existingRows } = await client.query(
@@ -248,17 +268,17 @@ export async function updateService(id, input) {
         retainedIds.add(child.id);
         await client.query(
           `UPDATE qa_node
-              SET title = $2, description = $3, answer = NULL, prompt = $4,
-                  position = $5, min_role = $6, status = $7
-            WHERE id = $1 AND parent_id = $8`,
-          [child.id, child.title, child.description, child.prompt, index + 1, service.min_role, service.status, id]
+              SET title = $2, title_hi = $3, description = $4, description_hi = $5, answer = NULL, prompt = $6, prompt_hi = $7,
+                  position = $8, min_role = $9, status = $10
+            WHERE id = $1 AND parent_id = $11`,
+          [child.id, child.title, child.title_hi, child.description, child.description_hi, child.prompt, child.prompt_hi, index + 1, service.min_role, service.status, id]
         );
       } else {
         const { rows } = await client.query(
-          `INSERT INTO qa_node (parent_id, title, description, answer, prompt, position, min_role, status)
-           VALUES ($1, $2, $3, NULL, $4, $5, $6, $7)
+          `INSERT INTO qa_node (parent_id, title, title_hi, description, description_hi, answer, prompt, prompt_hi, position, min_role, status)
+           VALUES ($1, $2, $3, $4, $5, NULL, $6, $7, $8, $9, $10)
            RETURNING id`,
-          [id, child.title, child.description, child.prompt, index + 1, service.min_role, service.status]
+          [id, child.title, child.title_hi, child.description, child.description_hi, child.prompt, child.prompt_hi, index + 1, service.min_role, service.status]
         );
         retainedIds.add(rows[0].id);
       }

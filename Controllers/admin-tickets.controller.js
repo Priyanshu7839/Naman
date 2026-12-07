@@ -35,7 +35,7 @@ export async function changeTicketStatus(req, res) {
     let notificationQueued = false;
     if (result.changed) {
       try {
-        const settings = await getSettings();
+        const settings = await getSettings(result.ticket.language);
         const message = settings[`ticket_status_${status}_message`];
         await enqueueTicketStatusNotice({
           ticketId: result.ticket.id,

@@ -6,7 +6,7 @@ export async function getAdminSettings(_req, res) {
 }
 
 export async function updateAdminSettings(req, res) {
-  try { return res.json({ settings: await saveEditableSettings(req.body?.settings) }); }
+  try { return res.json({ settings: await saveEditableSettings(req.body?.settings, req.body?.settingsHindi ?? {}) }); }
   catch (err) {
     if (err.status === 400) return res.status(400).json({ error: err.message });
     console.error('admin settings update failed', err.message);

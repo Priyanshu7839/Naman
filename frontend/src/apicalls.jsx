@@ -85,8 +85,8 @@ export function updateAdminTicketStatus(id, status) {
 }
 
 export function getAdminSettings() { return request('/settings'); }
-export function updateAdminSettings(settings) {
-  return request('/settings', { method: 'PUT', body: JSON.stringify({ settings }) });
+export function updateAdminSettings(settings, settingsHindi) {
+  return request('/settings', { method: 'PUT', body: JSON.stringify({ settings, settingsHindi }) });
 }
 export function createAdminUser(user) {
   return request('/users', { method: 'POST', body: JSON.stringify(user) });

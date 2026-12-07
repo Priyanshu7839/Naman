@@ -9,17 +9,22 @@ CREATE TABLE IF NOT EXISTS users (
   phone   text UNIQUE NOT NULL,            -- digits only, no "+", e.g. 919876543210
   name    text,                            -- used for {name} in the greeting
   role    smallint NOT NULL DEFAULT 1,     -- access level; compared with qa_node.min_role
-  active  boolean NOT NULL DEFAULT true
+  active  boolean NOT NULL DEFAULT true,
+  language text CHECK (language IS NULL OR language IN ('en', 'hi')) -- NULL until member chooses a language
 );
+ALTER TABLE users ADD COLUMN IF NOT EXISTS language text CHECK (language IS NULL OR language IN ('en', 'hi'));
 
 -- 2. qa_node: a question tree. Nodes with children are menus; a ticketing leaf has no children.
 CREATE TABLE IF NOT EXISTS qa_node (
   id          serial PRIMARY KEY,
   parent_id   int REFERENCES qa_node(id),  -- NULL = top-level menu
   title       varchar(24) NOT NULL,        -- WhatsApp list row title limit
+  title_hi    varchar(24),                 -- optional Hindi WhatsApp label
   description varchar(72),                 -- WhatsApp list row description limit
+  description_hi varchar(72),              -- optional Hindi menu description
   answer      text,                        -- optional legacy/static answer; ticketing services use prompts instead
   prompt      text,                        -- optional menu or leaf prompt (max 1024 chars; supports {name} and {topic})
+  prompt_hi   text,                        -- optional Hindi counterpart to prompt
   position    smallint NOT NULL DEFAULT 0, -- display order inside the parent
   min_role    smallint NOT NULL DEFAULT 1, -- minimum users.role allowed to see it
   status      text NOT NULL DEFAULT 'approved',  -- draft / approved / retired
@@ -28,6 +33,9 @@ CREATE TABLE IF NOT EXISTS qa_node (
 CREATE INDEX IF NOT EXISTS qa_node_parent_pos_idx ON qa_node (parent_id, position);
 -- for databases created before the prompt column existed
 ALTER TABLE qa_node ADD COLUMN IF NOT EXISTS prompt text;
+ALTER TABLE qa_node ADD COLUMN IF NOT EXISTS title_hi varchar(24);
+ALTER TABLE qa_node ADD COLUMN IF NOT EXISTS description_hi varchar(72);
+ALTER TABLE qa_node ADD COLUMN IF NOT EXISTS prompt_hi text;
 
 -- 3. sessions: one row per chat. Tracks where the user is in the tree.
 CREATE TABLE IF NOT EXISTS sessions (
@@ -79,8 +87,10 @@ ALTER TABLE sessions ADD COLUMN IF NOT EXISTS category_label text;
 CREATE TABLE IF NOT EXISTS bot_settings (
   key        text PRIMARY KEY,
   value      text NOT NULL,
+  value_hi   text NOT NULL DEFAULT '',
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE bot_settings ADD COLUMN IF NOT EXISTS value_hi text NOT NULL DEFAULT '';
 
 -- 7. admin_users: accounts allowed to sign in to the admin frontend.
 -- Passwords are stored as scrypt password hashes, never as plaintext.
@@ -98,6 +108,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS admin_users_email_lower_idx
 
 INSERT INTO bot_settings (key, value) VALUES
   ('greeting',            E'Hello {name}, welcome to the Helpdesk.\nHow can I help you today?'),
+  ('change_language_label', 'Change language'),
+  ('english_language_label', 'English'),
+  ('hindi_language_label',   'हिन्दी'),
   ('menu_prompt',         'Please choose an option.'),
   ('submenu_prompt',      'Please choose an option for {topic}.'),  -- {topic} = title of the menu the user opened
   ('welcome_image_url',   ''),                 -- public https JPEG/PNG sent once at the start of a chat; empty = no image
@@ -123,6 +136,13 @@ INSERT INTO bot_settings (key, value) VALUES
   ('text_only_message',   'Please type your query as a text message.'),
   ('too_long_message',    'Your message is too long. Please shorten it and send again.')
 ON CONFLICT (key) DO NOTHING;
+
+UPDATE bot_settings SET value_hi = 'भाषा बदलें'
+ WHERE key = 'change_language_label' AND value_hi = '';
+UPDATE bot_settings SET value_hi = 'English'
+ WHERE key = 'english_language_label' AND value_hi = '';
+UPDATE bot_settings SET value_hi = 'हिन्दी'
+ WHERE key = 'hindi_language_label' AND value_hi = '';
 
 -- ---------------------------------------------------------------
 -- Seed data for testing

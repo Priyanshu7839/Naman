@@ -52,8 +52,8 @@ const NAV = [
   ["Overview", LayoutDashboard],
   ["Contacts", UsersRound],
   ["Services", Layers3],
-  ["Conversations", MessageCircle],
-  ["Requests", Inbox],
+  // ["Conversations", MessageCircle],
+  ["Tickets", Inbox],
   ["Settings", SettingsIcon],
 ];
 function toDashboardService(node) {
@@ -342,8 +342,11 @@ function ServiceEditor({ service, initialPosition, saving, error, onSave, onClos
     key: `existing-${question.id}`,
     id: question.id,
     title: question.title,
+    title_hi: question.title_hi || "",
     description: question.description || "",
+    description_hi: question.description_hi || "",
     prompt: question.prompt || "",
+    prompt_hi: question.prompt_hi || "",
   })));
 
   function updateQuestion(index, field, value) {
@@ -365,16 +368,22 @@ function ServiceEditor({ service, initialPosition, saving, error, onSave, onClos
           const values = fd(e);
           onSave({
             title: values.title.trim(),
+            title_hi: values.title_hi.trim(),
             description: values.description.trim(),
+            description_hi: values.description_hi.trim(),
             prompt: values.prompt.trim(),
+            prompt_hi: values.prompt_hi.trim(),
             position: Number(values.position),
             min_role: Number(values.min_role),
             status: values.status,
-            children: questions.map(({ id, title, description, prompt }) => ({
+            children: questions.map(({ id, title, title_hi, description, description_hi, prompt, prompt_hi }) => ({
               ...(id ? { id } : {}),
               title: title.trim(),
+              title_hi: title_hi.trim(),
               description: description.trim(),
+              description_hi: description_hi.trim(),
               prompt: prompt.trim(),
+              prompt_hi: prompt_hi.trim(),
             })),
           });
         }}
@@ -382,8 +391,14 @@ function ServiceEditor({ service, initialPosition, saving, error, onSave, onClos
         <Field label="Service name · WhatsApp menu label" wide>
           <input name="title" required maxLength={24} defaultValue={service?.title || ""} />
         </Field>
+        <Field label="Service name · Hindi menu label" hint="Optional; English is used when blank." wide>
+          <input name="title_hi" maxLength={24} defaultValue={service?.title_hi || ""} />
+        </Field>
         <Field label="Description · optional menu detail" wide>
           <input name="description" maxLength={72} defaultValue={service?.description || ""} />
+        </Field>
+        <Field label="Description · Hindi" hint="Optional; English is used when blank." wide>
+          <input name="description_hi" maxLength={72} defaultValue={service?.description_hi || ""} />
         </Field>
         <Field
           label="Information shown to member · prompt"
@@ -391,6 +406,9 @@ function ServiceEditor({ service, initialPosition, saving, error, onSave, onClos
           wide
         >
           <textarea name="prompt" maxLength={1024} defaultValue={service?.prompt || ""} />
+        </Field>
+        <Field label="Information shown to member · Hindi prompt" hint="Optional; English is used when blank." wide>
+          <textarea name="prompt_hi" maxLength={1024} defaultValue={service?.prompt_hi || ""} />
         </Field>
         <Field label="Menu position">
           <input name="position" type="number" min={0} max={32767} defaultValue={service?.position ?? initialPosition} required />
@@ -430,6 +448,13 @@ function ServiceEditor({ service, initialPosition, saving, error, onSave, onClos
                     onChange={(e) => updateQuestion(index, "title", e.target.value)}
                   />
                 </Field>
+                <Field label="Question · Hindi option label" hint="Optional; English is used when blank.">
+                  <input
+                    value={question.title_hi}
+                    maxLength={24}
+                    onChange={(e) => updateQuestion(index, "title_hi", e.target.value)}
+                  />
+                </Field>
                 <Field label="Description · optional">
                   <input
                     value={question.description}
@@ -437,11 +462,25 @@ function ServiceEditor({ service, initialPosition, saving, error, onSave, onClos
                     onChange={(e) => updateQuestion(index, "description", e.target.value)}
                   />
                 </Field>
+                <Field label="Description · Hindi" hint="Optional; English is used when blank.">
+                  <input
+                    value={question.description_hi}
+                    maxLength={72}
+                    onChange={(e) => updateQuestion(index, "description_hi", e.target.value)}
+                  />
+                </Field>
                 <Field label="Prompt shown after selection · optional">
                   <textarea
                     value={question.prompt}
                     maxLength={1024}
                     onChange={(e) => updateQuestion(index, "prompt", e.target.value)}
+                  />
+                </Field>
+                <Field label="Prompt shown after selection · Hindi" hint="Optional; English is used when blank.">
+                  <textarea
+                    value={question.prompt_hi}
+                    maxLength={1024}
+                    onChange={(e) => updateQuestion(index, "prompt_hi", e.target.value)}
                   />
                 </Field>
               </div>
@@ -453,8 +492,11 @@ function ServiceEditor({ service, initialPosition, saving, error, onSave, onClos
             onClick={() => setQuestions((current) => [...current, {
               key: `new-${Date.now()}-${current.length}`,
               title: "",
+              title_hi: "",
               description: "",
+              description_hi: "",
               prompt: "",
+              prompt_hi: "",
             }])}
           >
             <Plus size={14} /> Add a sub question
@@ -501,6 +543,7 @@ export default function App() {
     [ticketsPage, setTicketsPage] = useState(1),
     [ticketsPages, setTicketsPages] = useState(1),
     [ticketsTotal, setTicketsTotal] = useState(0),
+    [ticketOpenCount, setTicketOpenCount] = useState(0),
     [ticketsReload, setTicketsReload] = useState(0),
     [ticketSaving, setTicketSaving] = useState(false),
     [ticketSaveError, setTicketSaveError] = useState(""),
@@ -600,7 +643,7 @@ export default function App() {
     let mounted = true;
     setTicketsLoading(true); setTicketsError("");
     getAdminTickets({ page: ticketsPage, search: filter, status: statusFilter === "All statuses" ? "all" : statusFilter })
-      .then((result) => { if (!mounted) return; setTicketRows(result.tickets); setTicketsPage(result.page); setTicketsPages(result.pages); setTicketsTotal(result.total); })
+      .then((result) => { if (!mounted) return; setTicketRows(result.tickets); setTicketsPage(result.page); setTicketsPages(result.pages); setTicketsTotal(result.total); setTicketOpenCount(result.openCount); })
       .catch((err) => { if (mounted) setTicketsError(err.message); })
       .finally(() => { if (mounted) setTicketsLoading(false); });
     return () => { mounted = false; };
@@ -848,7 +891,7 @@ export default function App() {
         return services();
       case "Conversations":
         return conversations();
-      case "Requests":
+      case "Tickets":
         return requests();
       default:
         return settings();
@@ -869,7 +912,7 @@ export default function App() {
         ticketsTotal,
         "From WhatsApp queries",
         Inbox,
-        "Requests",
+        "Tickets",
       ],
       ["Routing desks", data.categories.length, "Request categories", Layers3],
     ];
@@ -991,8 +1034,8 @@ export default function App() {
             title="Recent activity"
             subtitle="Actions within this preview workspace."
             action={
-              <button className="textlink" onClick={() => navigate("Requests")}>
-                View requests
+              <button className="textlink" onClick={() => navigate("Tickets")}>
+                View tickets
               </button>
             }
           >
@@ -1063,11 +1106,12 @@ export default function App() {
             <SkeletonRows columns={3} rows={6} />
           ) : contactRows.length ? (
             <Table
-              headers={["Name", "Phone number", "WhatsApp access", ""]}
+              headers={["Name", "Phone number", "WhatsApp access", "Language", ""]}
               rows={contactRows.map((c) => [
                 c.name,
                 c.phone,
                 c.active ? "Allowed" : "Inactive",
+                c.language === "hi" ? "Hindi" : c.language === "en" ? "English" : "Not selected",
                 <button
                   type="button"
                   className="contact-edit-action"
@@ -1687,7 +1731,7 @@ export default function App() {
     const ticketStatus = (status) => status === "open" ? "Open" : status === "in_progress" ? "In progress" : "Resolved";
     return (
       <>
-        <Header eyebrow="Service desk" title="Requests" subtitle="Review member queries submitted through WhatsApp." />
+        <Header eyebrow="Service desk" title="Tickets" subtitle="Review member queries submitted through WhatsApp." />
         <Card title="Request queue" subtitle={`${ticketsTotal.toLocaleString()} tickets from the backend`}>
           <div className="toolbar">
             <label className="search"><Search /><input value={filter} onChange={(e) => { setFilter(e.target.value); setTicketsPage(1); }} placeholder="Search ticket, number, person or query" /></label>
@@ -1739,7 +1783,7 @@ export default function App() {
               <br />
               <Btn
                 onClick={() => {
-                  navigate("Requests");
+                  navigate("Tickets");
                   setFilter(c);
                 }}
               >
@@ -1755,8 +1799,14 @@ export default function App() {
     const saveSettings = async (event) => {
       event.preventDefault(); setSettingsSaving(true); setSettingsError("");
       try {
-        const settings = Object.fromEntries(new FormData(event.currentTarget).entries());
-        const result = await updateAdminSettings(settings); setSettingsRows(result.settings); say("Bot settings saved");
+        const values = Object.fromEntries(new FormData(event.currentTarget).entries());
+        const settings = {};
+        const settingsHindi = {};
+        for (const [key, value] of Object.entries(values)) {
+          if (key.startsWith("hindi__")) settingsHindi[key.slice(7)] = value;
+          else settings[key] = value;
+        }
+        const result = await updateAdminSettings(settings, settingsHindi); setSettingsRows(result.settings); say("Bot settings saved");
       } catch (err) { setSettingsError(err.message); }
       finally { setSettingsSaving(false); }
     };
@@ -1765,9 +1815,18 @@ export default function App() {
       <Card title="Bot settings" subtitle="Values are loaded from bot_settings and saved directly to the database.">
         {settingsError && <div className="notice text-[#9c4d37]">{settingsError}</div>}
         {settingsLoading ? <div className="stack">{Array.from({ length: 8 }, (_, i) => <span className="skeleton-block" key={i} />)}</div> : <form className="form-grid mt-5" onSubmit={saveSettings}>
-          {settingsRows.map(({ key, value }) => <Field key={key} label={key.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase())} wide={String(value).length > 70 || /prompt|message|greeting/i.test(key)}>
-            {String(value).length > 70 || /prompt|message|greeting/i.test(key) ? <textarea name={key} defaultValue={value} maxLength={4096} /> : <input name={key} defaultValue={value} maxLength={4096} />}
-          </Field>)}
+          {settingsRows.map(({ key, value, value_hi }) => {
+            const label = key.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
+            const large = String(value).length > 70 || /prompt|message|greeting/i.test(key);
+            return <React.Fragment key={key}>
+              <Field label={`${label} (English)`} wide={large}>
+                {large ? <textarea name={key} defaultValue={value} maxLength={4096} /> : <input name={key} defaultValue={value} maxLength={4096} />}
+              </Field>
+              <Field label={`${label} (Hindi)`} hint="Optional. Leave blank to use the English version." wide={large}>
+                {large ? <textarea name={`hindi__${key}`} defaultValue={value_hi || ""} maxLength={4096} /> : <input name={`hindi__${key}`} defaultValue={value_hi || ""} maxLength={4096} />}
+              </Field>
+            </React.Fragment>;
+          })}
           <div className="field wide flex justify-end"><Btn variant="primary" disabled={settingsSaving || settingsLoading}>{settingsSaving ? "Saving…" : "Save bot settings"}</Btn></div>
         </form>}
       </Card>
@@ -2095,9 +2154,9 @@ export default function App() {
               >
                 <Icon />
                 <span>{name}</span>
-                {name === "Requests" && (
+                {name === "Tickets" && (
                   <span className="count">
-                    {data.requests.filter((r) => r.status === "Pending").length}
+                    {ticketOpenCount}
                   </span>
                 )}
               </button>

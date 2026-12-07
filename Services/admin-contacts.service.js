@@ -27,7 +27,7 @@ export async function listContacts({ search, page, pageSize }) {
   const actualPage = Math.min(page, pages);
   const offset = (actualPage - 1) * pageSize;
   const contactResult = await pool.query(
-    `SELECT id, name, phone, active
+    `SELECT id, name, phone, active, language
        FROM users
       WHERE $1 = '' OR name ILIKE $2 OR phone LIKE $2
       ORDER BY active DESC, lower(name), id DESC
